@@ -25,7 +25,10 @@ fn help_and_version_work_without_a_terminal() {
     }
     let output = piped(&["--version"]);
     assert!(output.status.success());
-    assert_eq!(output.stdout, b"newstail 1.0.0\n");
+    assert_eq!(
+        output.stdout,
+        concat!("newstail ", env!("CARGO_PKG_VERSION"), "\n").as_bytes()
+    );
 }
 
 #[test]

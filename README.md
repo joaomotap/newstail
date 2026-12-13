@@ -19,7 +19,7 @@ If Homebrew reports an untrusted tap, review the [formula](https://github.com/jo
 ## Manual installation
 
 Download SHA256SUMS and the matching archive from
-`https://github.com/joaomotap/newstail/releases/tag/v1.0.0` into an empty directory.
+`https://github.com/joaomotap/newstail/releases/tag/v1.0.1` into an empty directory.
 Choose aarch64 for Apple Silicon or Linux arm64, x86_64 for Intel or AMD.
 The following example uses Apple Silicon. On Linux change apple-darwin to
 unknown-linux-gnu. Stop if verification fails.
@@ -27,7 +27,7 @@ unknown-linux-gnu. Stop if verification fails.
 ```sh
 (
   set -e
-  archive=newstail-1.0.0-aarch64-apple-darwin.tar.gz
+  archive=newstail-1.0.1-aarch64-apple-darwin.tar.gz
   awk -v file="$archive" '$2 == file' SHA256SUMS | shasum -a 256 -c -
   tar -xzf "$archive" newstail
   mkdir -p "$HOME/.local/bin"
@@ -105,12 +105,12 @@ leading v. Collect the four tarballs and their native *.tar.gz.sha256 files in d
 
 ```sh
 (cd dist && cat *.tar.gz.sha256 > SHA256SUMS)
-scripts/check-release.sh dist 1.0.0
+scripts/check-release.sh dist 1.0.1
 ```
 
 Protect version tags and require approval on the GitHub production environment
 before enabling releases. Push a tag matching the package version (for example
-`v1.0.0`) only after reviewing the reference screen comparisons. The release
+`v1.0.1`) only after reviewing the reference screen comparisons. The release
 workflow reruns native checks and publishes the verified artifacts after approval.
 
 ## Prepare the tap
@@ -126,8 +126,8 @@ only after publication to propose a formula in a separate commit.
 Without TAP_TOKEN, download the homebrew-formula artifact from the release
 workflow and submit newstail.rb to Formula/ in the tap via a pull request.
 
-Preview locally with `scripts/update-tap.sh joaomotap 1.0.0 dist --dry-run`.
-Run `scripts/tap-contract.sh 1.0.0 dist` to check the hashes and tamper
+Preview locally with `scripts/update-tap.sh joaomotap 1.0.1 dist --dry-run`.
+Run `scripts/tap-contract.sh 1.0.1 dist` to check the hashes and tamper
 rejection. Review the formula diff and clean install, upgrade and configuration
 checks before merging. The first upgrade uses a local 0.0.1 formula pointing
 at the candidate archive. After merge, check the clean installation in the
