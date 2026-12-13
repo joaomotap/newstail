@@ -1,0 +1,4 @@
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Weekly</title><id>urn:weekly</id><updated>2026-12-12T14:30:00Z</updated>
+<entry><title>Rust arrives in 東京</title><id>urn:two</id><link href="https://example.test/two"/><updated>2026-12-12T14:30:00Z</updated>
+<content type="text">A quiet morning at the station. The first train rolls in from the coast as the shops open. Across the street, people gather for coffee and the morning paper. A new timetable takes effect today and the last departure is now an hour later.</content></entry>
+</feed>

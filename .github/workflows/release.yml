@@ -1,0 +1,69 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: production
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: version
+        run: |
+          version=$(cargo pkgid --locked | sed 's/.*[#@]//')
+          [[ "$GITHUB_REF_NAME" == "v$version" ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: dist
+      - name: Verify release and test tamper detection
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          (cd dist && cat *.tar.gz.sha256 > SHA256SUMS)
+          scripts/check-release.sh dist "$version"
+          cp -R dist "$RUNNER_TEMP/damaged"
+          echo damaged >> "$RUNNER_TEMP/damaged/newstail-$version-aarch64-apple-darwin.tar.gz"
+          if scripts/check-release.sh "$RUNNER_TEMP/damaged" "$version"; then
+            exit 1
+          fi
+          scripts/check-release.sh dist "$version"
+          scripts/tap-contract.sh "$version" dist
+      - name: Publish verified archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/*.tar.gz dist/SHA256SUMS
+
+  tap:
+    needs: publish
+    runs-on: ubuntu-24.04
+    environment: tap
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$GITHUB_REF_NAME" --dir dist
+      - name: Propose verified formula
+        env:
+          GH_TOKEN: ${{ secrets.TAP_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          VERSION: ${{ needs.publish.outputs.version }}
+        run: scripts/update-tap.sh "$OWNER" "$VERSION" dist

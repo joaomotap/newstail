@@ -1,0 +1,87 @@
+name: Test NewsTail
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tap:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: Homebrew/actions/setup-homebrew@main
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify rollback policy
+        run: scripts/test-tap-rollback.sh
+      - name: Check for removed formula
+        if: hashFiles('Formula/newstail.rb') == ''
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git cat-file -e "$BASE:Formula/newstail.rb" 2>/dev/null; then
+            echo "Restore a previous formula instead of deleting it"
+            exit 1
+          fi
+      - name: Audit, install and check upgrades or rollbacks
+        if: hashFiles('Formula/newstail.rb') != ''
+        env:
+          OWNER: ${{ github.repository_owner }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          XDG_CONFIG_HOME: ${{ runner.temp }}/config
+        shell: bash
+        run: |
+          tap="$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')/tap"
+          name=$tap/newstail
+          file=Formula/newstail.rb
+          dir="$(brew --repository)/Library/Taps/${tap%/tap}/homebrew-tap"
+          mkdir -p "$dir/Formula"
+          candidate="$RUNNER_TEMP/newstail.rb"
+          cp "$file" "$candidate"
+          cp "$candidate" "$dir/$file.tmp"
+          mv "$dir/$file.tmp" "$dir/$file"
+          brew audit --strict "$name"
+          brew install "$name"
+          brew test "$name"
+          newstail --version
+          git cat-file -e "$BASE^{commit}"
+          reinstall=false
+          if git diff --quiet "$BASE" HEAD -- "$file" || scripts/tap-rollback.sh "$BASE"; then
+            # The current release may be unusable. Keep the known-good candidate.
+            reinstall=true
+          else
+            brew uninstall "$name"
+            if git cat-file -e "$BASE:$file" 2>/dev/null; then
+              git show "$BASE:$file" > "$dir/$file"
+            else
+              awk 'NR == 4 { print "  version \"0.0.1\"" } { print }' "$candidate" > "$dir/$file"
+            fi
+            brew install "$name"
+          fi
+          config=$(newstail config)
+          echo '# preserve this edit' >> "$config"
+          cp "$config" "$RUNNER_TEMP/edited"
+          if [[ $reinstall == true ]]; then
+            brew uninstall "$name"
+            brew install "$name"
+          else
+            cp "$candidate" "$dir/$file"
+            outdated=$(brew outdated --formula --quiet)
+            if ! grep -Eq '(^|/)newstail$' <<< "$outdated"; then
+              echo "Expected an upgrade or an exact copy of a previously merged formula"
+              exit 1
+            fi
+            brew upgrade "$name"
+          fi
+          brew test "$name"
+          newstail list
+          cmp "$config" "$RUNNER_TEMP/edited"
