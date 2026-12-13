@@ -19,6 +19,14 @@ url = "https://feeds.bbci.co.uk/news/world/rss.xml"
 [[feeds]]
 name = "NPR News"
 url = "https://feeds.npr.org/1001/rss.xml"
+
+[[feeds]]
+name = "Slashdot"
+url = "https://rss.slashdot.org/Slashdot/slashdotMain"
+
+[[feeds]]
+name = "Hacker News"
+url = "https://news.ycombinator.com/rss"
 "#;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -159,11 +159,20 @@ fn interactive_session() {
     let path = root.join("newstail/config.toml");
     session(root, true, |t| {
         t.expect("Newest");
+        // SGR mouse buttons 64 and 65 are wheel up and down.
+        t.send(b"\x1b[<64;4;3M");
+        t.expect("› —  Local  Older");
+        t.send(b"\x1b[<65;4;3M");
+        t.expect("› —  Local  Newest");
         t.send(b"\x1b[");
         thread::sleep(Duration::from_millis(15));
         t.send(b"A");
         t.expect("Browsing");
         t.send(b"\r");
+        t.expect("1–8 of");
+        t.send(b"\x1b[<65;4;3M");
+        t.expect("2–9 of");
+        t.send(b"\x1b[<64;4;3M");
         t.expect("1–8 of");
         t.send(b"\x1b[B");
         t.expect("2–9 of");

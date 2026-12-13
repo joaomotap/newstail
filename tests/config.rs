@@ -16,7 +16,7 @@ fn commands_manage_one_file() {
     };
     let defaults = load(&path).unwrap();
     assert_eq!(defaults.refresh_seconds, 300);
-    assert_eq!(defaults.feeds.len(), 2);
+    assert_eq!(defaults.feeds.len(), 4);
     assert_eq!(run(&["config"], true).trim(), path.to_str().unwrap());
     assert_eq!(load(&path).unwrap(), defaults);
     let list = run(&["list"], true);
@@ -28,6 +28,10 @@ fn commands_manage_one_file() {
                 && line.contains(&feed.url)
         );
     }
+    assert!(list.contains("3. Slashdot https://rss.slashdot.org/Slashdot/slashdotMain"));
+    assert!(list.contains("4. Hacker News https://news.ycombinator.com/rss"));
+    run(&["remove", "4"], true);
+    run(&["remove", "3"], true);
     run(&["remove", "2"], true);
     run(&["remove", "1"], true);
     assert!(load(&path).unwrap().feeds.is_empty());

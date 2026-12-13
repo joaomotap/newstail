@@ -94,9 +94,14 @@ fn read_input() -> io::Result<Vec<event::Event>> {
 fn action(input: event::Event, hits: &[Option<usize>]) -> Option<Event> {
     use KeyCode::*;
     match input {
-        event::Event::Mouse(mouse) if mouse.kind == MouseEventKind::Down(MouseButton::Left) => {
-            hits.get(usize::from(mouse.row))?.map(Event::Click)
-        }
+        event::Event::Mouse(mouse) => match mouse.kind {
+            MouseEventKind::ScrollUp => Some(Event::Up),
+            MouseEventKind::ScrollDown => Some(Event::Down),
+            MouseEventKind::Down(MouseButton::Left) => {
+                hits.get(usize::from(mouse.row))?.map(Event::Click)
+            }
+            _ => None,
+        },
         event::Event::Key(key) if key.kind != KeyEventKind::Release => Some(match key.code {
             Char('c' | 'C') if key.modifiers.contains(KeyModifiers::CONTROL) => Event::Quit,
             Char('q' | 'Q') => Event::Quit,

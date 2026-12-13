@@ -40,9 +40,21 @@ Add `$HOME/.local/bin` to PATH if needed.
 
 ## Read and configure
 
-Run `newstail` in an interactive terminal. Use ↑/↓, Page Up/Page Down and
-Home/End to navigate. Click a headline or press Enter to read it. Press
-o to open the article in your browser, r to refresh and q to quit.
+Run `newstail` in an interactive terminal. Use the mouse wheel or ↑/↓ to move
+the selection one headline at a time. Moving back to the newest headline
+resumes following. Page Up/Page Down and Home/End also work. Enter opens
+the reader, where the wheel scrolls the text. Esc returns to the list.
+Click a headline or press o to open it in your browser. Press r to refresh
+and q to quit. Mouse controls require a terminal that supports mouse reporting.
+
+Without a saved configuration, NewsTail uses BBC World, NPR News, Slashdot
+and Hacker News. Existing configurations keep their feed lists. To add
+either new feed to a saved configuration, use the corresponding command.
+
+```sh
+newstail add https://rss.slashdot.org/Slashdot/slashdotMain --name Slashdot
+newstail add https://news.ycombinator.com/rss --name "Hacker News"
+```
 
 `newstail config` creates the default TOML file if needed and prints its
 path under `$XDG_CONFIG_HOME/newstail` or `~/.config/newstail`. Set
