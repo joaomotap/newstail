@@ -86,3 +86,52 @@ fn invalid_files_survive_edits() {
         assert_eq!(fs::read_to_string(&path).unwrap(), invalid);
     }
 }
+
+#[test]
+fn refresh_and_keyword_commands_preserve_config() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("newstail/config.toml");
+    let run = |args: &[&str], ok: bool| {
+        let out = Command::new(env!("CARGO_BIN_EXE_newstail"))
+            .env("XDG_CONFIG_HOME", dir.path())
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.success(), ok, "{args:?} {out:?}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+    assert!(run(&["keyword", "list"], true).is_empty());
+    assert!(!path.exists());
+    run(&["keyword", "add", "Café"], true);
+    assert_eq!(load(&path).unwrap().feeds.len(), 4);
+    fs::write(
+        &path,
+        "refresh_seconds = 42 # interval\n[[feeds]]\nname='Mine'\nurl='https://example.org'\n",
+    )
+    .unwrap();
+    run(&["refresh", "60"], true);
+    run(&["keyword", "add", "  Open   Source "], true);
+    run(&["keyword", "add", "Café"], true);
+    assert_eq!(run(&["keyword", "list"], true), "Open Source\nCafé\n");
+    let before = fs::read_to_string(&path).unwrap();
+    assert!(before.contains("60 # interval"));
+    for args in [
+        &["refresh", "0"][..],
+        &["refresh", "-1"],
+        &["refresh", "abc"],
+        &["--refresh", "0"],
+        &["keyword", "add", "CAFE"],
+        &["keyword", "add", " "],
+        &["keyword", "remove", "unknown"],
+    ] {
+        run(args, false);
+        assert_eq!(fs::read_to_string(&path).unwrap(), before);
+    }
+    run(&["keyword", "remove", "cafe"], true);
+    let s = load(&path).unwrap();
+    assert_eq!(s.highlight_keywords, ["Open Source"]);
+    assert_eq!(s.refresh_seconds, 60);
+    assert_eq!(s.feeds[0].name, "Mine");
+    run(&["keyword", "remove", "OPEN source"], true);
+    assert!(run(&["keyword", "list"], true).is_empty());
+}

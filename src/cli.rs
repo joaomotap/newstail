@@ -8,14 +8,25 @@ use clap::Parser;
 
 /// Read RSS and Atom headlines in an interactive terminal.
 #[derive(Parser)]
-#[command(version)]
+#[command(version, args_conflicts_with_subcommands = true)]
 struct Cli {
+    /// Override auto-refresh for this session only, in seconds.
+    #[arg(long, value_name="SECONDS", value_parser=clap::value_parser!(i64).range(1..))]
+    refresh: Option<i64>,
     #[command(subcommand)]
     command: Option<Command>,
 }
 
 #[derive(clap::Subcommand)]
 enum Command {
+    /// Save the auto-refresh interval in seconds.
+    Refresh {
+        #[arg(value_parser=clap::value_parser!(i64).range(1..))]
+        seconds: i64,
+    },
+    /// Manage highlighted words and phrases.
+    #[command(subcommand, visible_alias = "keywords")]
+    Keyword(Keyword),
     /// Create the default configuration if missing and print its path.
     Config,
     /// List numbered feeds.
@@ -30,10 +41,35 @@ enum Command {
     Remove { number: usize },
 }
 
+#[derive(clap::Subcommand)]
+enum Keyword {
+    /// Highlight a word or quoted phrase in headlines.
+    Add { keyword: String },
+    /// Stop highlighting a word or quoted phrase.
+    Remove { keyword: String },
+    /// Print one keyword or phrase per line.
+    List,
+}
+
 fn manage(command: Command) -> Result<()> {
     use crate::config::{self, Edit};
     let path = config::path();
     match command {
+        Command::Refresh { seconds } => {
+            config::apply(&path, Edit::Refresh(seconds))?;
+            println!("Auto-refresh set to {seconds} seconds.");
+        }
+        Command::Keyword(Keyword::Add { keyword }) => {
+            config::apply(&path, Edit::AddKeyword(keyword))?;
+        }
+        Command::Keyword(Keyword::Remove { keyword }) => {
+            config::apply(&path, Edit::RemoveKeyword(keyword))?;
+        }
+        Command::Keyword(Keyword::List) => {
+            for keyword in config::load(&path)?.highlight_keywords {
+                println!("{keyword}");
+            }
+        }
         Command::Config => {
             config::apply(&path, Edit::Init)?;
             println!("{}", path.display());
@@ -73,6 +109,6 @@ pub fn run(args: Vec<OsString>) -> Result<u8> {
         return Ok(2);
     }
 
-    crate::runtime::run(&crate::config::path())?;
+    crate::runtime::run(&crate::config::path(), cli.refresh.map(|v| v as u64))?;
     Ok(0)
 }

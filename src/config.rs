@@ -7,6 +7,7 @@ use std::{
 };
 use tempfile::NamedTempFile;
 use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, value};
+use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use url::Url;
 
 const DEFAULTS: &str = r#"refresh_seconds = 300
@@ -44,6 +45,9 @@ pub struct Settings {
 
 pub enum Edit {
     Init,
+    Refresh(i64),
+    AddKeyword(String),
+    RemoveKeyword(String),
     Add { url: String, name: Option<String> },
     Remove(usize),
 }
@@ -75,6 +79,17 @@ fn feed_url(raw: &str) -> Result<Url> {
         "expected HTTP(S) feed URL"
     );
     Ok(url)
+}
+
+pub(crate) fn fold(text: &str) -> String {
+    text.nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+fn phrase(input: &str) -> String {
+    input.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn settings(doc: &DocumentMut) -> Result<Settings> {
@@ -154,6 +169,40 @@ fn edit_file(path: &Path, edit: Edit) -> Result<Settings> {
     match edit {
         Edit::Init if !missing => return Ok(current),
         Edit::Init => {}
+        Edit::Refresh(seconds) => {
+            let mut item = value(seconds);
+            if let Some(old) = doc.get("refresh_seconds").and_then(Item::as_value) {
+                *item.as_value_mut().unwrap().decor_mut() = old.decor().clone();
+            }
+            doc["refresh_seconds"] = item;
+        }
+        Edit::AddKeyword(ref raw) | Edit::RemoveKeyword(ref raw) => {
+            let adding = matches!(edit, Edit::AddKeyword(_));
+            let keyword = phrase(raw);
+            let key = fold(&keyword);
+            ensure!(
+                !key.is_empty() && !keyword.chars().any(char::is_control),
+                "expected a nonempty keyword without control characters"
+            );
+            let matches = |word: &str| fold(&phrase(word)) == key;
+            if !doc.contains_key("highlight_keywords") {
+                doc["highlight_keywords"] = value(Array::new());
+            }
+            let array = doc["highlight_keywords"]
+                .as_array_mut()
+                .context("expected highlight_keywords array")?;
+            if adding {
+                ensure!(
+                    !current.highlight_keywords.iter().any(|k| matches(k)),
+                    "keyword already exists: {keyword}"
+                );
+                array.push(keyword);
+            } else {
+                let before = array.len();
+                array.retain(|v| !matches(v.as_str().unwrap_or_default()));
+                ensure!(array.len() < before, "unknown keyword: {keyword}");
+            }
+        }
         Edit::Add { url, name } => {
             let parsed = feed_url(&url)?;
             let mut table = Table::new();

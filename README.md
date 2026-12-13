@@ -56,15 +56,30 @@ newstail add https://rss.slashdot.org/Slashdot/slashdotMain --name Slashdot
 newstail add https://news.ycombinator.com/rss --name "Hacker News"
 ```
 
-`newstail config` creates the default TOML file if needed and prints its
-path under `$XDG_CONFIG_HOME/newstail` or `~/.config/newstail`. Set
-`refresh_seconds` to a positive integer (default 300) and
-`highlight_keywords = ["climate", "energy"]` above the first `[[feeds]]`
-table. Restart after editing. Use `newstail add URL --name NAME` with an HTTP
-or HTTPS feed, `newstail list` to check the settings and `newstail remove 2`
-to remove the second feed. If headlines are missing, check the feed URLs
-and network connection. If TOML parsing fails, correct the reported line
-and rerun `newstail list`.
+### Refresh and highlights
+
+The default refresh interval is 300 seconds. Use a positive whole number of seconds.
+Press r to refresh immediately.
+
+```sh
+newstail --refresh 30       # Run with a 30-second interval for this session
+newstail refresh 60         # Save a 60-second interval and exit
+newstail keyword add Rust
+newstail keyword add "open source"
+newstail keyword list
+newstail keyword remove Rust
+```
+
+Matching words and phrases appear in bold yellow in headlines. Matches ignore
+case and accents and respect word boundaries, so “AI” won't match “Spain”.
+Set `NO_COLOR=1` to disable colour.
+
+`newstail config` creates the default TOML file if needed and prints its path
+under `$XDG_CONFIG_HOME/newstail` or `~/.config/newstail`. The commands update
+`refresh_seconds` and `highlight_keywords` above the first `[[feeds]]` table.
+The ticker reloads settings at each refresh. A session override takes priority
+until you quit. Use `newstail list` to check feeds and `newstail remove 2` to
+remove the second feed.
 
 ## Build from source
 

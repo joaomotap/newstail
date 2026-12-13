@@ -143,7 +143,7 @@ async fn open(url: String) -> Completion {
 }
 
 #[tokio::main]
-pub async fn run(path: &Path) -> Result<()> {
+pub async fn run(path: &Path, refresh_override: Option<u64>) -> Result<()> {
     let mut settings = config::load(path)?;
     let mut terminate = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
@@ -242,7 +242,7 @@ pub async fn run(path: &Path) -> Result<()> {
                         state.failure = history.errors().first().cloned();
                         state.refreshing = false;
                         if std::mem::take(&mut refresh_pending) { next = Some(Event::Refresh); }
-                        timer.set(tokio::time::sleep(Duration::from_secs(settings.refresh_seconds)));
+                        timer.set(tokio::time::sleep(Duration::from_secs(refresh_override.unwrap_or(settings.refresh_seconds))));
                     }
                 }
             }

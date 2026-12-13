@@ -1,7 +1,7 @@
+use crate::config::fold;
 use crate::state::State;
 use chrono::{DateTime, Local};
 use std::fmt::Write;
-use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
@@ -119,12 +119,6 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
     lines
 }
 
-fn fold(text: &str) -> String {
-    text.nfd()
-        .filter(|c| !is_combining_mark(*c))
-        .flat_map(char::to_lowercase)
-        .collect()
-}
 fn highlights(title: &str, keywords: &[String]) -> Vec<bool> {
     // Map folded byte offsets back to whole displayed graphemes.
     let mut normalized = String::new();

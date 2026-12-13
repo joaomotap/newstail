@@ -41,6 +41,15 @@ impl Terminal {
 }
 
 fn session(root: &Path, valid: bool, exercise: impl FnOnce(&mut Terminal)) {
+    session_with_args(root, valid, &[], exercise);
+}
+
+fn session_with_args(
+    root: &Path,
+    valid: bool,
+    args: &[&str],
+    exercise: impl FnOnce(&mut Terminal),
+) {
     let pair = native_pty_system()
         .openpty(PtySize {
             rows: 12,
@@ -50,9 +59,14 @@ fn session(root: &Path, valid: bool, exercise: impl FnOnce(&mut Terminal)) {
         .unwrap();
     let tty_before = pair.master.get_termios().unwrap();
     let mut cmd = CommandBuilder::new(env!("CARGO_BIN_EXE_newstail"));
+    cmd.args(args);
     cmd.env("XDG_CONFIG_HOME", root);
     cmd.env("PATH", root);
-    cmd.env("NO_COLOR", "1");
+    if !args.contains(&"--refresh") {
+        cmd.env("NO_COLOR", "1");
+    } else {
+        cmd.env_remove("NO_COLOR");
+    }
     cmd.env("NO_PROXY", "*");
     let mut child = pair.slave.spawn_command(cmd).unwrap();
     drop(pair.slave);
@@ -305,4 +319,45 @@ fn navigation_during_refresh_preserves_selected_story() {
     });
     a.join().unwrap();
     b.join().unwrap();
+}
+
+#[test]
+fn refresh_override_reloads_keywords_without_changing_saved_interval() {
+    let socket = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", socket.local_addr().unwrap());
+    let dir = setup(&format!(
+        "refresh_seconds=300\n[[feeds]]\nname='Local'\nurl='{base}/feed'"
+    ));
+    thread::spawn(move || {
+        for stream in socket.incoming().take(6) {
+            let Ok(mut stream) = stream else { break };
+            for line in BufReader::new(&stream).lines().map_while(Result::ok) {
+                if line.is_empty() {
+                    break;
+                }
+            }
+            let body = "<rss version='2.0'><channel><item><title>Open Source News</title></item></channel></rss>";
+            let _ = write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+        }
+    });
+    session_with_args(dir.path(), true, &["--refresh", "1"], |t| {
+        t.expect("Open Source News");
+        assert!(
+            std::process::Command::new(env!("CARGO_BIN_EXE_newstail"))
+                .env("XDG_CONFIG_HOME", dir.path())
+                .args(["keyword", "add", "open source"])
+                .status()
+                .unwrap()
+                .success()
+        );
+        t.expect("\x1b[33mOpen Source");
+        t.send(b"q");
+    });
+    let config = newstail::config::load(&dir.path().join("newstail/config.toml")).unwrap();
+    assert_eq!(config.refresh_seconds, 300);
+    assert_eq!(config.highlight_keywords, ["open source"]);
 }
