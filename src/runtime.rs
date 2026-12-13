@@ -51,17 +51,26 @@ impl Drop for Terminal {
 }
 
 // Crossterm emits Esc immediately when the first read ends at that byte.
-// Give split CSI and SS3 navigation keys the same grace period as the Swift reader.
+// Give split CSI and SS3 navigation keys a bounded grace period, including scheduler jitter.
 fn read_input() -> io::Result<Vec<event::Event>> {
     use KeyCode::*;
     let first = event::read()?;
     if !matches!(first,event::Event::Key(k) if k.code == Esc) {
         return Ok(vec![first]);
     }
-    let deadline = Instant::now() + Duration::from_millis(45);
+    let deadline = Instant::now() + Duration::from_millis(100);
     let mut pending = vec![first];
     let mut suffix = String::new();
-    while event::poll(deadline.saturating_duration_since(Instant::now()))? {
+    loop {
+        // Interrupted polls can return early. Always drain queued suffix bytes,
+        // even when the input thread was descheduled across the deadline.
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if !event::poll(remaining)? {
+            if remaining.is_zero() {
+                break;
+            }
+            continue;
+        }
         let input = event::read()?;
         pending.push(input.clone());
         let event::Event::Key(key) = input else { break };

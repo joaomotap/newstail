@@ -20,6 +20,7 @@ impl Terminal {
     fn send(&mut self, keys: &[u8]) {
         self.input.write_all(keys).unwrap();
     }
+    #[track_caller]
     fn expect(&self, needle: &str) {
         let until = Instant::now() + Duration::from_secs(15);
         let mut bytes = vec![];
