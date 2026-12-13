@@ -4,9 +4,9 @@ Read RSS and Atom feeds in a terminal on macOS or Linux. NewsTail follows
 new headlines and keeps the latest 50 in memory. Move up to pause following,
 press Enter to read, Esc to return, End to follow again and q to quit.
 
-## Install after publication
+## Install with Homebrew
 
-Once the Homebrew formula is published, run
+Run these commands on macOS or Linux.
 
 ```sh
 brew install joaomotap/tap/newstail
@@ -14,7 +14,11 @@ newstail --version
 newstail
 ```
 
-For a manual installation, download SHA256SUMS and the matching archive from
+If Homebrew reports an untrusted tap, review the [formula](https://github.com/joaomotap/homebrew-tap/blob/main/Formula/newstail.rb). To trust only NewsTail, run `brew trust --formula joaomotap/tap/newstail` and retry the install.
+
+## Manual installation
+
+Download SHA256SUMS and the matching archive from
 `https://github.com/joaomotap/newstail/releases/tag/v1.0.0` into an empty directory.
 Choose aarch64 for Apple Silicon or Linux arm64, x86_64 for Intel or AMD.
 The following example uses Apple Silicon. On Linux change apple-darwin to

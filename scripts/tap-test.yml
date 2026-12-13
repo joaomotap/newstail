@@ -49,6 +49,7 @@ jobs:
           cp "$file" "$candidate"
           cp "$candidate" "$dir/$file.tmp"
           mv "$dir/$file.tmp" "$dir/$file"
+          brew trust --formula "$name"
           brew audit --strict "$name"
           brew install "$name"
           brew test "$name"
