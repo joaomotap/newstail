@@ -204,6 +204,16 @@ fn interactive_session() {
         fs::set_permissions(&opener, fs::Permissions::from_mode(0o755)).unwrap();
         t.send(b"\x1b[<0;4;2M");
         t.expect("Browsing");
+        // Drawing the selection can finish before the asynchronous opener runs.
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let expected = format!("{base}/old?a=b&c=d\n");
+        while fs::read_to_string(root.join("opened")).ok().as_ref() != Some(&expected) {
+            assert!(
+                Instant::now() < deadline,
+                "browser click did not open {expected}"
+            );
+            thread::sleep(Duration::from_millis(10));
+        }
         t.send(b"\x1b[F");
         t.expect("Following");
         t.send(b"r");
