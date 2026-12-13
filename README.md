@@ -92,6 +92,8 @@ repository, restrict the tap environment to approved release tags and store
 TAP_TOKEN there. Use a fine-grained token limited to joaomotap/homebrew-tap with
 Contents and Pull requests read/write access. The release workflow uses it
 only after publication to propose a formula in a separate commit.
+Without TAP_TOKEN, download the homebrew-formula artifact from the release
+workflow and submit newstail.rb to Formula/ in the tap via a pull request.
 
 Preview locally with `scripts/update-tap.sh joaomotap 1.0.0 dist --dry-run`.
 Run `scripts/tap-contract.sh 1.0.0 dist` to check the hashes and tamper

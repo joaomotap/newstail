@@ -66,4 +66,15 @@ jobs:
           GH_TOKEN: ${{ secrets.TAP_TOKEN }}
           OWNER: ${{ github.repository_owner }}
           VERSION: ${{ needs.publish.outputs.version }}
-        run: scripts/update-tap.sh "$OWNER" "$VERSION" dist
+        run: |
+          if [[ -n "$GH_TOKEN" ]]; then
+            scripts/update-tap.sh "$OWNER" "$VERSION" dist
+          else
+            scripts/update-tap.sh "$OWNER" "$VERSION" dist --dry-run > newstail.rb
+            echo "No TAP_TOKEN configured. Submit the attached formula to $OWNER/homebrew-tap." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('newstail.rb') != ''
+        with:
+          name: homebrew-formula
+          path: newstail.rb
